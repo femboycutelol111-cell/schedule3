@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Расписание уроков</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .widget {
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.3);
+    width: 100%;
+    max-width: 900px;
+    overflow: hidden;
+  }
+  .widget-header {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff;
+    padding: 20px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .widget-header h1 { font-size: 22px; font-weight: 600; }
+  .today-badge {
+    background: rgba(255,255,255,.25);
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+  }
+  .days-nav {
+    display: flex;
+    overflow-x: auto;
+    background: #f7f8fc;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  .day-btn {
+    flex: 1;
+    min-width: 90px;
+    padding: 14px 8px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    color: #6b7280;
+    border-bottom: 3px solid transparent;
+    transition: .2s;
+    position: relative;
+  }
+  .day-btn:hover { background: #eef1ff; color: #4f46e5; }
+  .day-btn.active {
+    color: #4f46e5;
+    border-bottom-color: #4f46e5;
+    background: #fff;
+  }
+  .day-btn.today::after {
+    content: '';
+    position: absolute;
+    top: 8px; right: 8px;
+    width: 7px; height: 7px;
+    background: #f59e0b;
+    border-radius: 50%;
+  }
+  .content { padding: 24px; }
+  .add-form {
+    display: grid;
+    grid-template-columns: 90px 1fr 120px auto;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .add-form input, .add-form select {
+    padding: 10px 12px;
+    border: 1.5px solid #e5e7eb;
+    border-radius: 10px;
+    font-size: 14px;
+    outline: none;
+    transition: .2s;
+    font-family: inherit;
+    background: #fff;
+  }
+  .add-form input:focus, .add-form select:focus {
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102,126,234,.15);
+  }
+  .btn-add {
+    padding: 10px 20px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: .2s;
+    white-space: nowrap;
+  }
+  .btn-add:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(102,126,234,.4); }
+  .btn-add:active { transform: translateY(0); }
+  .lessons-list { display: flex; flex-direction: column; gap: 10px; }
+  .lesson {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    background: #f9fafb;
+    border-radius: 12px;
+    border-left: 4px solid #667eea;
+    transition: .2s;
+    animation: slideIn .3s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .lesson:hover { background: #eef1ff; }
+  .lesson-time {
+    font-weight: 700;
+    color: #4f46e5;
+    font-size: 14px;
+    min-width: 50px;
+  }
+  .lesson-subject {
+    flex: 1;
+    font-size: 15px;
+    color: #1f2937;
+  }
+  .lesson-room {
+    font-size: 12px;
+    color: #6b7280;
+    background: #e5e7eb;
+    padding: 3px 10px;
+    border-radius: 12px;
+  }
+  .lesson-actions { display: flex; gap: 6px; }
+  .icon-btn {
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 8px;
+    font-size: 15px;
+    transition: .2s;
+    line-height: 1;
+  }
+  .icon-btn:hover { background: #e5e7eb; }
+  .icon-btn.delete:hover { background: #fee2e2; }
+  .empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: #9ca3af;
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 10px; }
+  .edit-input {
+    flex: 1;
+    padding: 6px 10px;
+    border: 1.5px solid #667eea;
+    border-radius: 8px;
+    font-size: 15px;
+    font-family: inherit;
+    outline: none;
+  }
+  @media (max-width: 640px) {
+    .add-form { grid-template-columns: 1fr; }
+    .btn-add { width: 100%; }
+    .widget-header h1 { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="widget">
+  <div class="widget-header">
+    <h1>📚 Расписание уроков</h1>
+    <span class="today-badge" id="todayBadge"></span>
+  </div>
+  <div class="days-nav" id="daysNav"></div>
+  <div class="content">
+    <div class="add-form">
+      <input type="time" id="lessonTime" title="Время начала">
+      <input type="text" id="lessonSubject" placeholder="Предмет (например, Математика)" maxlength="50">
+      <input type="text" id="lessonRoom" placeholder="Кабинет" maxlength="15">
+      <button class="btn-add" onclick="addLesson()">+ Добавить</button>
+    </div>
+    <div class="lessons-list" id="lessonsList"></div>
+  </div>
+</div>
+
+<script>
+const DAYS = ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
+const STORAGE_KEY = 'schedule_widget_v1';
+
+let schedule = loadSchedule();
+let currentDay = getTodayIndex();
+
+function loadSchedule() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch(e) {}
+  // пустая структура по дням
+  const empty = {};
+  DAYS.forEach((d,i) => empty[i] = []);
+  return empty;
+}
+
+function saveSchedule() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(schedule));
+}
+
+function getTodayIndex() {
+  const jsDay = new Date().getDay(); // 0=вс, 1=пн...
+  return jsDay === 0 ? 6 : jsDay - 1;
+}
+
+function renderDaysNav() {
+  const nav = document.getElementById('daysNav');
+  nav.innerHTML = '';
+  DAYS.forEach((day, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'day-btn';
+    if (i === currentDay) btn.classList.add('active');
+    if (i === getTodayIndex()) btn.classList.add('today');
+    btn.textContent = day;
+    btn.onclick = () => { currentDay = i; render(); };
+    nav.appendChild(btn);
+  });
+}
+
+function renderLessons() {
+  const list = document.getElementById('lessonsList');
+  const lessons = schedule[currentDay] || [];
+  list.innerHTML = '';
+
+  if (lessons.length === 0) {
+    list.innerHTML = `<div class="empty"><div class="empty-icon">📭</div>На этот день уроков пока нет</div>`;
+    return;
+  }
+
+  // сортировка по времени
+  const sorted = [...lessons].sort((a,b) => (a.time||'').localeCompare(b.time||''));
+
+  sorted.forEach(lesson => {
+    const div = document.createElement('div');
+    div.className = 'lesson';
+    div.innerHTML = `
+      <span class="lesson-time">${lesson.time || '--:--'}</span>
+      <span class="lesson-subject"></span>
+      ${lesson.room ? `<span class="lesson-room"></span>` : ''}
+      <div class="lesson-actions">
+        <button class="icon-btn edit" title="Редактировать">✏️</button>
+        <button class="icon-btn delete" title="Удалить">🗑️</button>
+      </div>
+    `;
+    div.querySelector('.lesson-subject').textContent = lesson.subject;
+    if (lesson.room) div.querySelector('.lesson-room').textContent = 'каб. ' + lesson.room;
+
+    div.querySelector('.delete').onclick = () => deleteLesson(lesson.id);
+    div.querySelector('.edit').onclick = () => startEdit(div, lesson);
+
+    list.appendChild(div);
+  });
+}
+
+function addLesson() {
+  const time = document.getElementById('lessonTime').value;
+  const subject = document.getElementById('lessonSubject').value.trim();
+  const room = document.getElementById('lessonRoom').value.trim();
+
+  if (!subject) {
+    document.getElementById('lessonSubject').focus();
+    return;
+  }
+
+  const lesson = {
+    id: Date.now() + Math.random(),
+    time,
+    subject,
+    room
+  };
+
+  if (!schedule[currentDay]) schedule[currentDay] = [];
+  schedule[currentDay].push(lesson);
+  saveSchedule();
+
+  document.getElementById('lessonSubject').value = '';
+  document.getElementById('lessonRoom').value = '';
+  document.getElementById('lessonTime').value = '';
+  document.getElementById('lessonSubject').focus();
+
+  renderLessons();
+}
+
+function deleteLesson(id) {
+  schedule[currentDay] = schedule[currentDay].filter(l => l.id !== id);
+  saveSchedule();
+  renderLessons();
+}
+
+function startEdit(container, lesson) {
+  const subjectEl = container.querySelector('.lesson-subject');
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'edit-input';
+  input.value = lesson.subject;
+  input.maxLength = 50;
+
+  subjectEl.replaceWith(input);
+  input.focus();
+  input.select();
+
+  const finish = (save) => {
+    if (save && input.value.trim()) {
+      lesson.subject = input.value.trim();
+      saveSchedule();
+    }
+    renderLessons();
+  };
+
+  input.onblur = () => finish(true);
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter') { input.onblur = null; finish(true); }
+    if (e.key === 'Escape') { input.onblur = null; finish(false); }
+  };
+}
+
+function render() {
+  renderDaysNav();
+  renderLessons();
+}
+
+function init() {
+  const todayIdx = getTodayIndex();
+  document.getElementById('todayBadge').textContent = 'Сегодня: ' + DAYS[todayIdx];
+  render();
+
+  // Enter в поле предмета = добавить
+  document.getElementById('lessonSubject').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addLesson();
+  });
+  document.getElementById('lessonRoom').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addLesson();
+  });
+}
+
+init();
+</script>
+</body>
+</html>
